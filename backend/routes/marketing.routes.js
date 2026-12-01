@@ -717,9 +717,15 @@ router.post("/registrar-envio", verificarToken, soloRoles("admin", "empleado"), 
     );
 
     if (existente.length > 0) {
+      const previo = await obtenerUltimoEnvioClienteTipo(cliente_id, tipo_campana);
+      const quien = previo?.empleado_nombre
+        ? ` (lo marcó ${previo.empleado_nombre})`
+        : "";
       return res.json({
-        mensaje: "Este contacto ya fue registrado en los últimos 7 días",
-        ya_registrado: true
+        mensaje: `Este contacto ya fue registrado en los últimos 7 días${quien}`,
+        ya_registrado: true,
+        empleado_nombre: previo?.empleado_nombre || null,
+        creado_en: previo?.creado_en || null
       });
     }
 
@@ -740,7 +746,100 @@ router.post("/registrar-envio", verificarToken, soloRoles("admin", "empleado"), 
         throw insErr;
       }
     }
-    res.status(201).json({ mensaje: "Contacto registrado como enviado" });
+    let empleadoNombre = null;
+    if (empleadoId) {
+      try {
+        const [rows] = await pool.query(
+          `SELECT CONCAT(u.nombre, ' ', COALESCE(u.apellido, '')) AS empleado_nombre
+           FROM empleados emp
+           JOIN usuarios u ON u.id = emp.usuario_id
+           WHERE emp.id = ? LIMIT 1`,
+          [empleadoId]
+        );
+        empleadoNombre = rows[0]?.empleado_nombre || null;
+      } catch (_) {}
+    }
+
+    res.status(201).json({
+      mensaje: "Contacto registrado como enviado",
+      empleado_nombre: empleadoNombre
+    });
+  } catch (error) {
+    errorSql(res, error);
+  }
+});
+
+async function sqlHistorialEnviosConEmpleado(dias, limite) {
+  return pool.query(
+    `SELECT e.id, e.cliente_id, e.tipo_campana, e.estado, e.creado_en,
+            CONCAT(c.nombre, ' ', COALESCE(c.apellido, '')) AS cliente_nombre,
+            CONCAT(u.nombre, ' ', COALESCE(u.apellido, '')) AS empleado_nombre
+     FROM envios_marketing e
+     JOIN clientes c ON c.id = e.cliente_id
+     LEFT JOIN empleados emp ON emp.id = e.empleado_id
+     LEFT JOIN usuarios u ON u.id = emp.usuario_id
+     WHERE e.estado IN ('enviado', 'descartado')
+       AND e.creado_en >= DATE_SUB(NOW(), INTERVAL ? DAY)
+     ORDER BY e.creado_en DESC
+     LIMIT ?`,
+    [dias, limite]
+  );
+}
+
+async function obtenerUltimoEnvioClienteTipo(clienteId, tipoCampana) {
+  try {
+    const [filas] = await pool.query(
+      `SELECT e.creado_en,
+              CONCAT(u.nombre, ' ', COALESCE(u.apellido, '')) AS empleado_nombre
+       FROM envios_marketing e
+       LEFT JOIN empleados emp ON emp.id = e.empleado_id
+       LEFT JOIN usuarios u ON u.id = emp.usuario_id
+       WHERE e.cliente_id = ? AND e.tipo_campana = ?
+         AND e.estado IN ('enviado', 'descartado')
+         AND e.creado_en >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+       ORDER BY e.creado_en DESC
+       LIMIT 1`,
+      [clienteId, tipoCampana]
+    );
+    return filas[0] || null;
+  } catch (err) {
+    if (err.code !== "ER_BAD_FIELD_ERROR") throw err;
+    const [filas] = await pool.query(
+      `SELECT creado_en FROM envios_marketing
+       WHERE cliente_id = ? AND tipo_campana = ?
+         AND estado IN ('enviado', 'descartado')
+         AND creado_en >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+       ORDER BY creado_en DESC LIMIT 1`,
+      [clienteId, tipoCampana]
+    );
+    return filas[0] ? { ...filas[0], empleado_nombre: null } : null;
+  }
+}
+
+// Historial de envíos (solo gerente): quién marcó Enviado / Descartado
+router.get("/historial-envios", verificarToken, soloRoles("admin"), async (req, res) => {
+  try {
+    const dias = Math.min(90, Math.max(7, parseInt(req.query.dias, 10) || 30));
+    const limite = Math.min(100, Math.max(10, parseInt(req.query.limite, 10) || 50));
+    let filas;
+    try {
+      [filas] = await sqlHistorialEnviosConEmpleado(dias, limite);
+    } catch (err) {
+      if (err.code !== "ER_BAD_FIELD_ERROR") throw err;
+      const [fallback] = await pool.query(
+        `SELECT e.id, e.cliente_id, e.tipo_campana, e.estado, e.creado_en,
+                CONCAT(c.nombre, ' ', COALESCE(c.apellido, '')) AS cliente_nombre
+         FROM envios_marketing e
+         JOIN clientes c ON c.id = e.cliente_id
+         WHERE e.estado IN ('enviado', 'descartado')
+           AND e.creado_en >= DATE_SUB(NOW(), INTERVAL ? DAY)
+         ORDER BY e.creado_en DESC
+         LIMIT ?`,
+        [dias, limite]
+      );
+      filas = fallback.map((f) => ({ ...f, empleado_nombre: null }));
+    }
+    res.json({ total: filas.length, dias, envios: filas });
   } catch (error) {
     errorSql(res, error);
   }

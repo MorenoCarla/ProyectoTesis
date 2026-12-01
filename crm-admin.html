@@ -11,7 +11,7 @@
   <title>Panel CRM - Ituarte</title>
     <link rel="stylesheet" href="vendor/fonts/work-sans.css">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-<link rel="stylesheet" href="css/crm.css?v=marketing-aviso-ui5">
+<link rel="stylesheet" href="css/crm.css?v=marketing-registro-tab2">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -632,6 +632,9 @@
           <button type="button" class="marketing-seccion-tab" data-marketing-tab="oportunidades">
             <i class="fa fa-address-book"></i> Oportunidades de contacto
           </button>
+          <button type="button" class="marketing-seccion-tab" data-marketing-tab="registro" id="tabRegistroMarketing" style="display:none;">
+            <i class="fa fa-clipboard-check"></i> Registro de envíos
+          </button>
           <button type="button" class="marketing-seccion-tab" data-marketing-tab="plantillas" id="tabPlantillasMarketing" style="display:none;">
             <i class="fa fa-file-alt"></i> Plantillas automáticas
           </button>
@@ -809,6 +812,22 @@
 
             <div id="listaMarketing"></div>
             <div id="paginacionMarketing" class="marketing-paginacion"></div>
+          </div>
+        </div>
+
+        <!-- PESTAÑA: Registro de envíos (solo gerencia) -->
+        <div id="marketingTabRegistro" class="marketing-seccion-panel">
+          <div class="panel panel-historial-envios-mkt">
+            <h2>Registro de envíos del equipo</h2>
+            <p style="color:#64748b;font-size:14px;margin:0 0 12px;">
+              Quién marcó <strong>Enviado</strong> o <strong>Descartado</strong> en Marketing (últimos 30 días). Solo gerencia.
+            </p>
+            <div class="marketing-filtros" style="margin-bottom:12px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="cargarHistorialEnviosMarketing()">
+                <i class="fa fa-sync"></i> Actualizar
+              </button>
+            </div>
+            <div id="listaHistorialEnviosMarketing" class="consultas-tabla-wrap"></div>
           </div>
         </div>
 
@@ -1362,6 +1381,6 @@
 
   <script src="js/crm-api.js?v=equipo3"></script>
   <script src="js/crm-responsive.js"></script>
-  <script src="js/crm-admin.js?v=marketing-aviso-ui5"></script>
+  <script src="js/crm-admin.js?v=marketing-registro-tab2"></script>
 </body>
 </html>

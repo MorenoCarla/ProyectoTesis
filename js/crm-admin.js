@@ -131,6 +131,7 @@ function configurarInterfazPorRol() {
     document.getElementById("panelCampanas").style.display = "block";
     document.getElementById("panelGestionDiasCalendario").style.display = "block";
     document.getElementById("tabPlantillasMarketing").style.display = "inline-flex";
+    document.getElementById("tabRegistroMarketing")?.style.setProperty("display", "inline-flex");
     document.getElementById("dashboardGerente").style.display = "block";
     document.getElementById("dashboardEmpleado").style.display = "none";
     if (subtitulo) subtitulo.textContent = "Panel gerencial";
@@ -2280,6 +2281,64 @@ function claseMotivo(categoria) {
   return categoria || "";
 }
 
+function etiquetaTipoCampanaMarketing(tipo) {
+  if (!tipo) return "—";
+  if (tipo === "cumpleanos") return "Cumpleaños (hoy)";
+  if (tipo === "cumpleanos_proximo") return "Cumpleaños (semana)";
+  if (tipo === "cuenta_corriente") return "Cuenta corriente";
+  if (tipo === "dia_especial") return "Día especial";
+  if (/^campana_/i.test(tipo)) return "Campaña promocional";
+  return String(tipo).replace(/_/g, " ");
+}
+
+async function cargarHistorialEnviosMarketing() {
+  const lista = document.getElementById("listaHistorialEnviosMarketing");
+  if (!lista || !esGerente) return;
+  lista.innerHTML = "<p style='color:#64748b;'>Cargando registro…</p>";
+  try {
+    const data = await apiGet("/marketing/historial-envios?dias=30&limite=50");
+    const envios = data.envios || [];
+    if (!envios.length) {
+      lista.innerHTML = "<p style='color:#64748b;'>Sin envíos registrados en los últimos 30 días.</p>";
+      return;
+    }
+    lista.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Cliente</th>
+            <th>Motivo</th>
+            <th>Estado</th>
+            <th>Marcado por</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${envios
+            .map(
+              (e) => `<tr>
+            <td>${escaparHtml(formatearFechaHoraCRM(e.creado_en))}</td>
+            <td>${escaparHtml(e.cliente_nombre || "—")}</td>
+            <td>${escaparHtml(etiquetaTipoCampanaMarketing(e.tipo_campana))}</td>
+            <td><span class="chip-estado chip-estado--${e.estado === "descartado" ? "descartado" : "enviado"}">${escaparHtml(e.estado || "enviado")}</span></td>
+            <td>${escaparHtml(e.empleado_nombre?.trim() || "Sin dato")}</td>
+          </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    const hint =
+      /404|no encontrada/i.test(String(e.message || ""))
+        ? " El servidor no tiene la actualización (subí marketing.routes.js y reiniciá pm2)."
+        : "";
+    lista.innerHTML = `<p style='color:#c62828;'>No se pudo cargar el registro${e.message ? ": " + escaparHtml(e.message) : ""}.${hint}</p>`;
+  }
+}
+
+window.cargarHistorialEnviosMarketing = cargarHistorialEnviosMarketing;
+
 function renderResumenMarketing(resumen) {
   const el = document.getElementById("resumenMarketing");
   if (!el || !resumen) return;
@@ -2397,6 +2456,7 @@ async function cargarOportunidadesMarketing() {
       avisoEl.style.display = "none";
     }
   }
+
 }
 
 async function cargarDatosTabMarketing(tab) {
@@ -2413,6 +2473,9 @@ async function cargarDatosTabMarketing(tab) {
       break;
     case "plantillas":
       if (esGerente) await cargarEditorPlantillasAuto();
+      break;
+    case "registro":
+      if (esGerente) await cargarHistorialEnviosMarketing();
       break;
   }
 }
@@ -2444,6 +2507,9 @@ async function cargarMarketing() {
     }
     if (marketingTabActiva === "plantillas" && esGerente) {
       await cargarEditorPlantillasAuto();
+    }
+    if (marketingTabActiva === "registro" && esGerente) {
+      await cargarHistorialEnviosMarketing();
     }
   } catch (e) {
     mostrarToast(e.message, true);
@@ -2513,7 +2579,7 @@ async function marcarEnviadoEditado(index) {
     });
 
     if (res.ya_registrado) {
-      mostrarToast("Este contacto ya estaba registrado — se quitó de la lista");
+      mostrarToast(res.mensaje || "Este contacto ya estaba registrado — se quitó de la lista");
     } else {
       mostrarToast("Enviado — quitado de pendientes");
     }
