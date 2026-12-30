@@ -11,7 +11,7 @@
   <title>Panel CRM - Ituarte</title>
     <link rel="stylesheet" href="vendor/fonts/work-sans.css">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-<link rel="stylesheet" href="css/crm.css?v=marketing-registro-tab2">
+<link rel="stylesheet" href="css/crm.css?v=marketing-hub-campanas1">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -50,11 +50,12 @@
         </div>
       </div>
 
-      <div id="alertaDiaEspecial" class="alerta-dia-especial" style="display:none;"></div>
+      <div id="alertaDiaEspecial" class="alerta-dia-especial" style="display:none;" aria-live="polite"></div>
 
       <!-- DASHBOARD -->
       <section id="dashboard" class="section active">
         <div id="dashboardGerente">
+          <div id="dashHubContactarHoy" class="dash-hub-contactar" style="display:none;" hidden></div>
           <div class="dash-gerente-hero">
             <div class="dash-gerente-hero-texto">
               <span class="dash-gerente-etiqueta">Electricidad Ituarte</span>
@@ -113,6 +114,7 @@
 
         <div id="dashboardEmpleado" style="display:none;">
           <p class="panel-intro-operativo">Tu resumen operativo del día: consultas, seguimientos y contactos pendientes.</p>
+          <div id="dashHubContactarHoyEmpleado" class="dash-hub-contactar" style="display:none;" hidden></div>
           <div class="cards cards-operativo" id="cardsDashboardEmpleado"></div>
           <div class="dashboard-operativo-grid">
             <div class="panel">
@@ -1100,7 +1102,7 @@
     <div class="modal modal-marketing-dia">
       <button type="button" class="modal-cerrar" onclick="cerrarModalMarketingDelDia()">&times;</button>
       <p class="modal-marketing-dia-kicker">Electricidad Ituarte · Marketing</p>
-      <h2 class="modal-marketing-dia-titulo">¿A quién contactás hoy?</h2>
+      <h2 class="modal-marketing-dia-titulo" id="modalMarketingDelDiaTitulo">¿A quién contactás hoy?</h2>
       <p class="modal-marketing-dia-intro" id="modalMarketingDelDiaSub">Revisá la lista, mandá WhatsApp y marcá Enviado.</p>
       <div id="modalMarketingDelDiaLista" class="modal-marketing-dia-lista"></div>
       <div class="modal-marketing-dia-acciones">
@@ -1381,6 +1383,6 @@
 
   <script src="js/crm-api.js?v=equipo3"></script>
   <script src="js/crm-responsive.js"></script>
-  <script src="js/crm-admin.js?v=marketing-registro-tab2"></script>
+  <script src="js/crm-admin.js?v=marketing-hub-campanas1"></script>
 </body>
 </html>

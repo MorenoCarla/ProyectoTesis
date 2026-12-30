@@ -244,6 +244,7 @@ document.querySelectorAll(".menu-item[data-section]").forEach(btn => {
     document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
     document.getElementById(btn.dataset.section).classList.add("active");
     document.getElementById("tituloSeccion").textContent = tituloDesdeMenuItem(btn);
+    if (avisoMarketingDia?.hay_aviso) ubicarHubMarketingSegunSeccion();
     if (btn.dataset.section === "marketing") cambiarTabMarketing(marketingTabActiva || "calendario");
     if (btn.dataset.section === "catalogo") {
       volverListaCatalogo(false);
@@ -2071,35 +2072,107 @@ function htmlBloquesAvisoMarketing(bloques, compacto) {
     .join("");
 }
 
-function renderBannerMarketingDia(data) {
-  const el = document.getElementById("alertaDiaEspecial");
-  if (!el || !data?.hay_aviso) return;
+function chipsResumenAvisoMarketing(data) {
+  const out = [];
+  const auto = data?.pendientes_automaticos ?? 0;
+  const camp = data?.pendientes_campana ?? 0;
+  if (auto > 0) {
+    out.push(
+      `<span class="hub-mkt-chip hub-mkt-chip--auto"><i class="fa fa-bell" aria-hidden="true"></i> ${auto} automático${auto !== 1 ? "s" : ""}</span>`
+    );
+  }
+  if (camp > 0) {
+    out.push(
+      `<span class="hub-mkt-chip hub-mkt-chip--campana"><i class="fa fa-bullhorn" aria-hidden="true"></i> ${camp} en campaña${camp !== 1 ? "s" : ""}</span>`
+    );
+  }
+  return out.join("");
+}
 
+function htmlAvisoMarketingHub(data, compacto) {
   const bloques = bloquesAvisoMarketing(data);
-  const total = data.total_pendientes_sugeridos || bloques.reduce((s, b) => s + (b.cantidad || 0), 0);
-
-  el.className = "alerta-dia-especial alerta-marketing-dia";
-  el.innerHTML = `
+  const total = data.total_pendientes_sugeridos || 0;
+  const chips = chipsResumenAvisoMarketing(data);
+  const btnCampana =
+    (data?.pendientes_campana || 0) > 0
+      ? `<button type="button" class="btn btn-secondary btn-sm" onclick="irAMarketingOportunidades('campana')">
+          <i class="fa fa-bullhorn"></i> Ver campañas
+        </button>`
+      : "";
+  return `
     <div class="aviso-mkt-banner-inner">
       <div class="aviso-mkt-banner-top">
-        <span class="aviso-mkt-banner-ico"><i class="fa fa-bell" aria-hidden="true"></i></span>
+        <span class="aviso-mkt-banner-ico aviso-mkt-banner-ico--hub"><i class="fa fa-paper-plane" aria-hidden="true"></i></span>
         <div class="aviso-mkt-banner-textos">
-          <strong class="aviso-mkt-banner-titulo">Tenés ${total} contacto${total !== 1 ? "s" : ""} pendiente${total !== 1 ? "s" : ""}</strong>
-          <p class="aviso-mkt-banner-sub">Se oculta cuando marques <strong>Enviado</strong> en cada uno.</p>
+          <span class="hub-mkt-kicker">Contactar hoy</span>
+          <strong class="aviso-mkt-banner-titulo">${total} contacto${total !== 1 ? "s" : ""} pendiente${total !== 1 ? "s" : ""}</strong>
+          <p class="aviso-mkt-banner-sub">Cumpleaños, campañas y recordatorios — marcá <strong>Enviado</strong> en cada uno.</p>
+          ${chips ? `<div class="hub-mkt-chips">${chips}</div>` : ""}
         </div>
       </div>
-      <div class="aviso-mkt-bloques aviso-mkt-bloques--banner">${htmlBloquesAvisoMarketing(bloques, true)}</div>
+      <div class="aviso-mkt-bloques aviso-mkt-bloques--banner">${htmlBloquesAvisoMarketing(bloques, compacto)}</div>
       <div class="aviso-mkt-banner-actions">
         <button type="button" class="btn btn-primary btn-sm aviso-mkt-btn" onclick="irAMarketingOportunidades()">
           <i class="fa fa-paper-plane"></i> Ir a Oportunidades
         </button>
+        ${btnCampana}
         <button type="button" class="btn btn-secondary btn-sm" onclick="reabrirModalMarketingDelDia()">
           Ver cartel
         </button>
       </div>
     </div>
   `;
+}
+
+function renderBannerMarketingDia(data) {
+  const el = document.getElementById("alertaDiaEspecial");
+  if (!el || !data?.hay_aviso) return;
+
+  const conCampanas = (data.pendientes_campana || 0) > 0;
+  el.className =
+    "alerta-dia-especial alerta-marketing-dia" +
+    (conCampanas ? " alerta-marketing-dia--con-campanas" : "");
+  el.innerHTML = htmlAvisoMarketingHub(data, true);
   el.style.display = "block";
+}
+
+function renderDashHubContactarHoy(data) {
+  ["dashHubContactarHoy", "dashHubContactarHoyEmpleado"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!data?.hay_aviso) {
+      el.style.display = "none";
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+    el.hidden = false;
+    el.style.display = "block";
+    el.className =
+      "dash-hub-contactar panel hub-mkt--dash" +
+      ((data.pendientes_campana || 0) > 0 ? " hub-mkt--dash-campanas" : "");
+    el.innerHTML = htmlAvisoMarketingHub(data, true);
+  });
+}
+
+/** En Mi día/ Dashboard: hub dentro del panel; en otras secciones: franja arriba de todo. */
+function ubicarHubMarketingSegunSeccion() {
+  if (!avisoMarketingDia?.hay_aviso) return;
+  const enDashboard = document.getElementById("dashboard")?.classList.contains("active");
+  const banner = document.getElementById("alertaDiaEspecial");
+  if (enDashboard) {
+    if (banner) banner.style.display = "none";
+    renderDashHubContactarHoy(avisoMarketingDia);
+  } else {
+    ["dashHubContactarHoy", "dashHubContactarHoyEmpleado"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.display = "none";
+      el.hidden = true;
+      el.innerHTML = "";
+    });
+    renderBannerMarketingDia(avisoMarketingDia);
+  }
 }
 
 function actualizarBadgeMenuMarketing(data) {
@@ -2118,41 +2191,69 @@ function actualizarBadgeMenuMarketing(data) {
 function mostrarModalMarketingDelDia(data) {
   const modal = document.getElementById("modalMarketingDelDia");
   const lista = document.getElementById("modalMarketingDelDiaLista");
+  const card = modal?.querySelector(".modal-marketing-dia");
   if (!modal || !lista || !data?.hay_aviso) return;
 
   const bloques = bloquesAvisoMarketing(data);
   const total = data.total_pendientes_sugeridos || 0;
+  const tieneCampana = bloques.some((b) => b.tipo === "campana");
+  const tieneAuto = bloques.some((b) => b.tipo !== "campana");
+
   lista.innerHTML = bloques.length
     ? htmlBloquesAvisoMarketing(bloques, false)
     : `<div class="aviso-mkt-bloque">
         <p class="aviso-mkt-bloque-accion">Tenés <strong>${total}</strong> cliente(s) por contactar en Marketing → Oportunidades.</p>
       </div>`;
 
-  const subtit = document.getElementById("modalMarketingDelDiaSub");
-  if (subtit) {
-    subtit.textContent =
-      total > 0
-        ? `${total} pendiente${total !== 1 ? "s" : ""} — copiá el mensaje, mandá WhatsApp, marcá Enviado.`
-        : "Revisá Marketing → Oportunidades de contacto.";
+  const titulo = document.getElementById("modalMarketingDelDiaTitulo");
+  if (titulo) {
+    if (tieneCampana && tieneAuto) titulo.textContent = "Contactos y campañas de hoy";
+    else if (tieneCampana) titulo.textContent = "Campañas vigentes — contactá clientes";
+    else titulo.textContent = "¿A quién contactás hoy?";
   }
 
+  const subtit = document.getElementById("modalMarketingDelDiaSub");
+  if (subtit) {
+    if (tieneCampana && !tieneAuto) {
+      subtit.textContent =
+        "Bloques violetas = promociones activas. Descargá placas, mandá WhatsApp y marcá Enviado.";
+    } else {
+      subtit.textContent =
+        total > 0
+          ? `${total} pendiente${total !== 1 ? "s" : ""} — cumpleaños, campañas y más. Copiá, WhatsApp, Enviado.`
+          : "Revisá Marketing → Oportunidades de contacto.";
+    }
+  }
+
+  card?.classList.toggle("modal-marketing-dia--campanas", tieneCampana && !tieneAuto);
+  card?.classList.toggle("modal-marketing-dia--mixto", tieneCampana && tieneAuto);
   modal.classList.add("open");
 }
 
 function cerrarModalMarketingDelDia() {
   document.getElementById("modalMarketingDelDia")?.classList.remove("open");
   sessionStorage.setItem(claveModalMarketingSesion(), "1");
-  if (avisoMarketingDia?.hay_aviso) renderBannerMarketingDia(avisoMarketingDia);
+  if (avisoMarketingDia?.hay_aviso) ubicarHubMarketingSegunSeccion();
 }
 
-function irAMarketingOportunidades() {
+function irAMarketingOportunidades(categoria) {
   irASeccion("marketing", "oportunidades");
+  if (!categoria) return;
+  marketingFiltros.categoria = categoria;
+  marketingFiltros.pagina = 1;
+  setTimeout(() => {
+    document.querySelectorAll(".marketing-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.categoria === categoria);
+    });
+    cargarOportunidadesMarketing().catch((e) => mostrarToast(e.message, true));
+  }, 250);
 }
 
 async function sintetizarAvisoDesdeOportunidades() {
   const op = await apiGet("/marketing/oportunidades?limite=1");
   const res = op.resumen || {};
-  const pendientes = (res.urgente || 0) + (res.semana || 0) + (res.cuenta_corriente || 0);
+  const pendientes =
+    (res.urgente || 0) + (res.semana || 0) + (res.cuenta_corriente || 0) + (res.campana || 0);
   if (pendientes < 1 && (op.total || 0) < 1) return null;
   const total = pendientes > 0 ? pendientes : op.total;
   return {
@@ -2173,13 +2274,14 @@ function aplicarAvisoMarketingDia(data) {
   avisoMarketingDia = data;
   if (!data?.hay_aviso) {
     if (elBanner) elBanner.style.display = "none";
+    renderDashHubContactarHoy(null);
     document.getElementById("modalMarketingDelDia")?.classList.remove("open");
     actualizarBadgeMenuMarketing(null);
     sessionStorage.removeItem(claveModalMarketingSesion());
     modalMarketingMostradoEnEstaPagina = false;
     return;
   }
-  renderBannerMarketingDia(data);
+  ubicarHubMarketingSegunSeccion();
   actualizarBadgeMenuMarketing(data);
 
   const yaVistoEnSesion = sessionStorage.getItem(claveModalMarketingSesion()) === "1";

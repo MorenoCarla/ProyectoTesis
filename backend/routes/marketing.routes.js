@@ -858,23 +858,35 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
        WHERE activo = 1 AND mes = MONTH(CURDATE()) AND dia = DAY(CURDATE())`
     );
 
-    // Mensajes automáticos + semana (excluye solo campañas promocionales)
-    const pendientesAviso = clientesAgrupados.filter((c) =>
+    const todosPendientes = clientesAgrupados;
+    const pendientesAuto = todosPendientes.filter((c) =>
       c.categorias.some((cat) => cat !== "campana")
     );
+    const pendientesCampana = todosPendientes.filter((c) =>
+      c.categorias.includes("campana")
+    );
 
-    const cumplePend = pendientesAviso.filter((c) =>
+    const cumplePend = pendientesAuto.filter((c) =>
       c.items.some((it) => it.tipo_campana === "cumpleanos")
     );
-    const ctaPend = pendientesAviso.filter((c) =>
+    const ctaPend = pendientesAuto.filter((c) =>
       c.items.some((it) => it.tipo_campana === "cuenta_corriente")
     );
-    const diaEspPend = pendientesAviso.filter((c) =>
+    const diaEspPend = pendientesAuto.filter((c) =>
       c.items.some(
         (it) =>
           it.tipo_campana?.startsWith("dia_especial_") &&
           (it.categoria === "urgente" || it.categoria === "semana")
       )
+    );
+
+    const hoyStr = new Date().toISOString().split("T")[0];
+    const [campanasVigentes] = await pool.query(
+      `SELECT id, titulo FROM campanas_marketing WHERE activo = 1
+       AND (fecha_inicio IS NULL OR fecha_inicio <= ?)
+       AND (fecha_fin IS NULL OR fecha_fin >= ?)
+       ORDER BY fecha_inicio DESC, id DESC`,
+      [hoyStr, hoyStr]
     );
 
     const clientesLista = (lista, max = 12) =>
@@ -883,13 +895,13 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
         telefono: c.telefono || null
       }));
 
-    const cumpleUrgentePend = pendientesAviso.filter((c) =>
+    const cumpleUrgentePend = pendientesAuto.filter((c) =>
       c.items.some((it) => it.tipo_campana === "cumpleanos")
     );
-    const cumpleSemanaPend = pendientesAviso.filter((c) =>
+    const cumpleSemanaPend = pendientesAuto.filter((c) =>
       c.items.some((it) => it.tipo_campana === "cumpleanos_proximo")
     );
-    const diaEspUrgentePend = pendientesAviso.filter((c) =>
+    const diaEspUrgentePend = pendientesAuto.filter((c) =>
       c.items.some(
         (it) => it.tipo_campana?.startsWith("dia_especial_") && it.categoria === "urgente"
       )
@@ -958,14 +970,31 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
       });
     }
 
-    if (!bloques.length && pendientesAviso.length) {
+    for (const camp of campanasVigentes) {
+      const tipoKey = `campana_${camp.id}`;
+      const lista = pendientesCampana.filter((c) =>
+        c.items.some((it) => it.tipo_campana === tipoKey)
+      );
+      if (!lista.length) continue;
+      bloques.push({
+        tipo: "campana",
+        icono: "fa-bullhorn",
+        titulo: `Campaña: ${camp.titulo}`,
+        accion: "Promoción vigente — copiá el mensaje, mandá WhatsApp con la placa y marcá Enviado.",
+        cantidad: lista.length,
+        clientes: clientesLista(lista, 8),
+        campana_id: camp.id
+      });
+    }
+
+    if (!bloques.length && todosPendientes.length) {
       bloques.push({
         tipo: "general",
         icono: "fa-bullhorn",
         titulo: "Marketing pendiente",
         accion: "Entrá a Oportunidades, enviá los mensajes y marcá Enviado.",
-        cantidad: pendientesAviso.length,
-        clientes: clientesLista(pendientesAviso, 6)
+        cantidad: todosPendientes.length,
+        clientes: clientesLista(todosPendientes, 6)
       });
     }
 
@@ -976,13 +1005,16 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
       cantidad: b.cantidad
     }));
 
-    const totalPendientes = pendientesAviso.length;
+    const totalPendientes = todosPendientes.length;
     const hayAviso = totalPendientes > 0;
 
     res.json({
       hay_aviso: hayAviso,
       es_primer_dia_mes: esPrimerDiaMes,
       cuenta_corriente_pendientes: ctaPend.length,
+      pendientes_automaticos: pendientesAuto.length,
+      pendientes_campana: pendientesCampana.length,
+      campanas_vigentes: campanasVigentes.length,
       total_pendientes_sugeridos: totalPendientes,
       resumen_marketing: resumen,
       dias_calendario_hoy: diasCalendarioHoy,

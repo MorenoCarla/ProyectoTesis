@@ -146,6 +146,64 @@ body {
   padding: 16px 18px;
 }
 
+.alerta-marketing-dia--con-campanas {
+  background: linear-gradient(120deg, #fff8e8 0%, #f3e5f5 38%, #ffe8cc 100%);
+  border-color: #ce93d8;
+  border-left-color: #7b1fa2;
+}
+
+.hub-mkt-kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8d6e63;
+  margin-bottom: 2px;
+}
+
+.hub-mkt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.hub-mkt-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hub-mkt-chip--auto {
+  background: #fff3e0;
+  color: #e65100;
+  border: 1px solid #ffcc80;
+}
+
+.hub-mkt-chip--campana {
+  background: #f3e5f5;
+  color: #7b1fa2;
+  border: 1px solid #e1bee7;
+}
+
+.dash-hub-contactar {
+  margin-bottom: 20px;
+}
+
+.dash-hub-contactar.hub-mkt--dash {
+  border-left: 4px solid #e65100;
+}
+
+.dash-hub-contactar.hub-mkt--dash-campanas {
+  border-left-color: #7b1fa2;
+  box-shadow: 0 4px 20px rgba(123, 31, 162, 0.08);
+}
+
 .aviso-mkt-banner-inner {
   width: 100%;
 }
@@ -249,6 +307,31 @@ body {
   background: #e3f2fd;
   color: #1565c0;
   border-color: #bbdefb;
+}
+
+.aviso-mkt-bloque--campana .aviso-mkt-ico {
+  background: #f3e5f5;
+  color: #7b1fa2;
+  border-color: #e1bee7;
+}
+
+.aviso-mkt-bloques--banner .aviso-mkt-bloque--campana {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(123, 31, 162, 0.22);
+}
+
+.modal-marketing-dia-lista .aviso-mkt-bloque--campana {
+  border-left-color: #7b1fa2;
+  background: #faf5fc;
+}
+
+.modal-marketing-dia--campanas .modal-marketing-dia-kicker {
+  color: #7b1fa2;
+}
+
+.modal-marketing-dia--campanas.modal-marketing-dia,
+.modal-marketing-dia--mixto.modal-marketing-dia {
+  border-top: 4px solid #7b1fa2;
 }
 
 .aviso-mkt-bloque--cuenta_corriente .aviso-mkt-ico {
