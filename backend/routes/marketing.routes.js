@@ -368,16 +368,14 @@ async function armarOportunidadesMarketing({ rubroFiltro = "", buscar = "" } = {
 
     const [campanas] = await pool.query(
       `SELECT * FROM campanas_marketing WHERE activo = 1
-       AND (fecha_inicio IS NULL OR fecha_inicio <= ?)
-       AND (fecha_fin IS NULL OR fecha_fin >= ?)`,
-      [hoyStr, hoyStr]
+       AND (fecha_inicio IS NULL OR fecha_inicio <= CURDATE())
+       AND (fecha_fin IS NULL OR fecha_fin >= CURDATE())`
     );
 
     const archivosMap = await obtenerArchivosPorCampanas(campanas.map(c => c.id));
 
     for (const camp of campanas) {
       const rubroCamp = camp.rubro_objetivo || rubroFiltro || null;
-      if (!rubroCamp && !buscarNorm) continue;
 
       const clientesCamp = rubroCamp
         ? await consultarClientes(" AND rubro = ?", [rubroCamp])
@@ -880,13 +878,12 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
       )
     );
 
-    const hoyStr = new Date().toISOString().split("T")[0];
     const [campanasVigentes] = await pool.query(
-      `SELECT id, titulo FROM campanas_marketing WHERE activo = 1
-       AND (fecha_inicio IS NULL OR fecha_inicio <= ?)
-       AND (fecha_fin IS NULL OR fecha_fin >= ?)
-       ORDER BY fecha_inicio DESC, id DESC`,
-      [hoyStr, hoyStr]
+      `SELECT id, titulo, rubro_objetivo, mensaje_plantilla
+       FROM campanas_marketing WHERE activo = 1
+       AND (fecha_inicio IS NULL OR fecha_inicio <= CURDATE())
+       AND (fecha_fin IS NULL OR fecha_fin >= CURDATE())
+       ORDER BY fecha_inicio DESC, id DESC`
     );
 
     const clientesLista = (lista, max = 12) =>
@@ -924,10 +921,43 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
       diasCalendarioHoy.map((d) => d.nombre).join(" / ") ||
       "Día especial";
 
-    const bloques = [];
+    const bloquesCampana = [];
+
+    for (const camp of campanasVigentes) {
+      const tipoKey = `campana_${camp.id}`;
+      const lista = pendientesCampana.filter((c) =>
+        c.items.some((it) => it.tipo_campana === tipoKey)
+      );
+      if (!lista.length) continue;
+      const rubroTxt = camp.rubro_objetivo
+        ? String(camp.rubro_objetivo).replace(/_/g, " ")
+        : "todos los rubros";
+      bloquesCampana.push({
+        tipo: "campana",
+        icono: "fa-bullhorn",
+        titulo: `Campaña: ${camp.titulo}`,
+        accion: `Promoción vigente (${rubroTxt}) — copiá el mensaje, usá la placa y marcá Enviado.`,
+        cantidad: lista.length,
+        clientes: clientesLista(lista, 8),
+        campana_id: camp.id
+      });
+    }
+
+    if (pendientesCampana.length > 0 && !bloquesCampana.length) {
+      bloquesCampana.push({
+        tipo: "campana",
+        icono: "fa-bullhorn",
+        titulo: "Campañas promocionales",
+        accion: "Hay clientes pendientes en campañas activas. Filtrá por Campañas en Oportunidades.",
+        cantidad: pendientesCampana.length,
+        clientes: clientesLista(pendientesCampana, 8)
+      });
+    }
+
+    const bloquesAuto = [];
 
     if (cumpleUrgentePend.length) {
-      bloques.push({
+      bloquesAuto.push({
         tipo: "cumpleanos",
         icono: "fa-birthday-cake",
         titulo: "Cumpleaños hoy",
@@ -938,7 +968,7 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
     }
 
     if (diaEspUrgentePend.length) {
-      bloques.push({
+      bloquesAuto.push({
         tipo: "dia_especial",
         icono: "fa-calendar-day",
         titulo: tituloDiaCal,
@@ -949,7 +979,7 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
     }
 
     if (esPrimerDiaMes && ctaPend.length) {
-      bloques.push({
+      bloquesAuto.push({
         tipo: "cuenta_corriente",
         icono: "fa-file-invoice-dollar",
         titulo: "1° del mes — cuenta corriente",
@@ -960,7 +990,7 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
     }
 
     if (cumpleSemanaPend.length) {
-      bloques.push({
+      bloquesAuto.push({
         tipo: "semana",
         icono: "fa-calendar-week",
         titulo: "Cumpleaños esta semana",
@@ -970,22 +1000,7 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
       });
     }
 
-    for (const camp of campanasVigentes) {
-      const tipoKey = `campana_${camp.id}`;
-      const lista = pendientesCampana.filter((c) =>
-        c.items.some((it) => it.tipo_campana === tipoKey)
-      );
-      if (!lista.length) continue;
-      bloques.push({
-        tipo: "campana",
-        icono: "fa-bullhorn",
-        titulo: `Campaña: ${camp.titulo}`,
-        accion: "Promoción vigente — copiá el mensaje, mandá WhatsApp con la placa y marcá Enviado.",
-        cantidad: lista.length,
-        clientes: clientesLista(lista, 8),
-        campana_id: camp.id
-      });
-    }
+    const bloques = [...bloquesCampana, ...bloquesAuto];
 
     if (!bloques.length && todosPendientes.length) {
       bloques.push({
@@ -1008,13 +1023,30 @@ router.get("/aviso-del-dia", verificarToken, soloRoles("admin", "empleado"), asy
     const totalPendientes = todosPendientes.length;
     const hayAviso = totalPendientes > 0;
 
+    const campanasAviso = campanasVigentes
+      .map((camp) => {
+        const tipoKey = `campana_${camp.id}`;
+        const n = pendientesCampana.filter((c) =>
+          c.items.some((it) => it.tipo_campana === tipoKey)
+        ).length;
+        return {
+          id: camp.id,
+          titulo: camp.titulo,
+          rubro_objetivo: camp.rubro_objetivo,
+          pendientes: n
+        };
+      })
+      .filter((c) => c.pendientes > 0);
+
     res.json({
       hay_aviso: hayAviso,
+      hay_aviso_campanas: campanasAviso.length > 0,
       es_primer_dia_mes: esPrimerDiaMes,
       cuenta_corriente_pendientes: ctaPend.length,
       pendientes_automaticos: pendientesAuto.length,
       pendientes_campana: pendientesCampana.length,
       campanas_vigentes: campanasVigentes.length,
+      campanas_aviso: campanasAviso,
       total_pendientes_sugeridos: totalPendientes,
       resumen_marketing: resumen,
       dias_calendario_hoy: diasCalendarioHoy,

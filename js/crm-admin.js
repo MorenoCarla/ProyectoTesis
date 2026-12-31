@@ -244,7 +244,7 @@ document.querySelectorAll(".menu-item[data-section]").forEach(btn => {
     document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
     document.getElementById(btn.dataset.section).classList.add("active");
     document.getElementById("tituloSeccion").textContent = tituloDesdeMenuItem(btn);
-    if (avisoMarketingDia?.hay_aviso) ubicarHubMarketingSegunSeccion();
+    if (avisoMarketingVisible(avisoMarketingDia)) ubicarHubMarketingSegunSeccion();
     if (btn.dataset.section === "marketing") cambiarTabMarketing(marketingTabActiva || "calendario");
     if (btn.dataset.section === "catalogo") {
       volverListaCatalogo(false);
@@ -2016,6 +2016,77 @@ function claveModalMarketingSesion() {
   return `crm_modal_mkt_visto_u${uid}`;
 }
 
+function claveModalCampanasSesion() {
+  const uid = usuario?.id != null ? usuario.id : "0";
+  return `crm_modal_campanas_visto_u${uid}`;
+}
+
+function avisoMarketingVisible(data) {
+  return !!(data?.hay_aviso || data?.hay_aviso_campanas);
+}
+
+function mostrarModalCampanasActivas(data) {
+  const modal = document.getElementById("modalCampanasActivas");
+  const lista = document.getElementById("modalCampanasActivasLista");
+  if (!modal || !lista) return;
+  const camps = data?.campanas_aviso || [];
+  if (!camps.length) return;
+
+  lista.innerHTML = camps
+    .map((c) => {
+      const rubro = c.rubro_objetivo
+        ? String(c.rubro_objetivo).replace(/_/g, " ")
+        : "Todos los rubros";
+      return `<article class="modal-campana-card">
+        <span class="modal-campana-ico"><i class="fa fa-bullhorn" aria-hidden="true"></i></span>
+        <div>
+          <h3>${escaparHtml(c.titulo)}</h3>
+          <p>${escaparHtml(rubro)} · <strong>${c.pendientes}</strong> cliente${c.pendientes !== 1 ? "s" : ""} sin enviar</p>
+        </div>
+      </article>`;
+    })
+    .join("");
+
+  modal.classList.add("open");
+}
+
+function cerrarModalCampanasActivas() {
+  document.getElementById("modalCampanasActivas")?.classList.remove("open");
+  sessionStorage.setItem(claveModalCampanasSesion(), "1");
+  if (!avisoMarketingDia) return;
+  const mktVisto = sessionStorage.getItem(claveModalMarketingSesion()) === "1";
+  const hayAuto = (avisoMarketingDia.pendientes_automaticos || 0) > 0;
+  if (hayAuto && !mktVisto && !modalMarketingMostradoEnEstaPagina) {
+    mostrarModalMarketingDelDia(avisoMarketingDia);
+    modalMarketingMostradoEnEstaPagina = true;
+    return;
+  }
+  if (avisoMarketingVisible(avisoMarketingDia)) ubicarHubMarketingSegunSeccion();
+}
+
+window.cerrarModalCampanasActivas = cerrarModalCampanasActivas;
+
+function planificarModalesMarketingEntrada(data) {
+  const hayCamp = (data?.campanas_aviso?.length || 0) > 0;
+  const campVisto = sessionStorage.getItem(claveModalCampanasSesion()) === "1";
+  const mktVisto = sessionStorage.getItem(claveModalMarketingSesion()) === "1";
+  const hayAuto = (data?.pendientes_automaticos || 0) > 0;
+
+  if (hayCamp && !campVisto) {
+    mostrarModalCampanasActivas(data);
+    return;
+  }
+  if (data?.hay_aviso && hayAuto && !mktVisto && !modalMarketingMostradoEnEstaPagina) {
+    mostrarModalMarketingDelDia(data);
+    modalMarketingMostradoEnEstaPagina = true;
+    return;
+  }
+  if (data?.hay_aviso && !hayAuto && data?.pendientes_campana > 0 && !mktVisto && !modalMarketingMostradoEnEstaPagina) {
+    mostrarModalMarketingDelDia(data);
+    modalMarketingMostradoEnEstaPagina = true;
+  }
+}
+
 function reabrirModalMarketingDelDia() {
   sessionStorage.removeItem(claveModalMarketingSesion());
   modalMarketingMostradoEnEstaPagina = false;
@@ -2126,7 +2197,7 @@ function htmlAvisoMarketingHub(data, compacto) {
 
 function renderBannerMarketingDia(data) {
   const el = document.getElementById("alertaDiaEspecial");
-  if (!el || !data?.hay_aviso) return;
+  if (!el || !avisoMarketingVisible(data)) return;
 
   const conCampanas = (data.pendientes_campana || 0) > 0;
   el.className =
@@ -2140,7 +2211,7 @@ function renderDashHubContactarHoy(data) {
   ["dashHubContactarHoy", "dashHubContactarHoyEmpleado"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
-    if (!data?.hay_aviso) {
+    if (!avisoMarketingVisible(data)) {
       el.style.display = "none";
       el.hidden = true;
       el.innerHTML = "";
@@ -2157,7 +2228,7 @@ function renderDashHubContactarHoy(data) {
 
 /** En Mi día/ Dashboard: hub dentro del panel; en otras secciones: franja arriba de todo. */
 function ubicarHubMarketingSegunSeccion() {
-  if (!avisoMarketingDia?.hay_aviso) return;
+  if (!avisoMarketingVisible(avisoMarketingDia)) return;
   const enDashboard = document.getElementById("dashboard")?.classList.contains("active");
   const banner = document.getElementById("alertaDiaEspecial");
   if (enDashboard) {
@@ -2256,9 +2327,28 @@ async function sintetizarAvisoDesdeOportunidades() {
     (res.urgente || 0) + (res.semana || 0) + (res.cuenta_corriente || 0) + (res.campana || 0);
   if (pendientes < 1 && (op.total || 0) < 1) return null;
   const total = pendientes > 0 ? pendientes : op.total;
+  const bloques = [];
+  if ((res.campana || 0) > 0) {
+    bloques.push({
+      tipo: "campana",
+      icono: "fa-bullhorn",
+      titulo: "Campañas promocionales",
+      accion: "Filtrá Campañas en Oportunidades, enviá mensajes y marcá Enviado.",
+      cantidad: res.campana,
+      clientes: []
+    });
+  }
   return {
     hay_aviso: true,
+    hay_aviso_campanas: (res.campana || 0) > 0,
+    pendientes_automaticos: Math.max(0, total - (res.campana || 0)),
+    pendientes_campana: res.campana || 0,
+    campanas_aviso:
+      (res.campana || 0) > 0
+        ? [{ id: 0, titulo: "Campañas activas", rubro_objetivo: null, pendientes: res.campana }]
+        : [],
     total_pendientes_sugeridos: total,
+    bloques,
     lineas: [
       {
         titulo: "Marketing — contactos pendientes",
@@ -2272,23 +2362,20 @@ async function sintetizarAvisoDesdeOportunidades() {
 function aplicarAvisoMarketingDia(data) {
   const elBanner = document.getElementById("alertaDiaEspecial");
   avisoMarketingDia = data;
-  if (!data?.hay_aviso) {
+  if (!avisoMarketingVisible(data)) {
     if (elBanner) elBanner.style.display = "none";
     renderDashHubContactarHoy(null);
     document.getElementById("modalMarketingDelDia")?.classList.remove("open");
+    document.getElementById("modalCampanasActivas")?.classList.remove("open");
     actualizarBadgeMenuMarketing(null);
     sessionStorage.removeItem(claveModalMarketingSesion());
+    sessionStorage.removeItem(claveModalCampanasSesion());
     modalMarketingMostradoEnEstaPagina = false;
     return;
   }
   ubicarHubMarketingSegunSeccion();
   actualizarBadgeMenuMarketing(data);
-
-  const yaVistoEnSesion = sessionStorage.getItem(claveModalMarketingSesion()) === "1";
-  if (!yaVistoEnSesion && !modalMarketingMostradoEnEstaPagina) {
-    mostrarModalMarketingDelDia(data);
-    modalMarketingMostradoEnEstaPagina = true;
-  }
+  planificarModalesMarketingEntrada(data);
 }
 
 async function cargarAvisoMarketingDelDia() {

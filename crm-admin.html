@@ -11,7 +11,7 @@
   <title>Panel CRM - Ituarte</title>
     <link rel="stylesheet" href="vendor/fonts/work-sans.css">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-<link rel="stylesheet" href="css/crm.css?v=marketing-hub-campanas1">
+<link rel="stylesheet" href="css/crm.css?v=marketing-hub-campanas2">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -1097,6 +1097,21 @@
     </div>
   </div>
 
+  <!-- MODAL CAMPAÑAS VIGENTES (primer ingreso — estilo distinto a cumpleaños) -->
+  <div class="modal-overlay" id="modalCampanasActivas">
+    <div class="modal modal-campanas-activas">
+      <button type="button" class="modal-cerrar" onclick="cerrarModalCampanasActivas()">&times;</button>
+      <p class="modal-campanas-kicker">Marketing · Promociones</p>
+      <h2 class="modal-campanas-titulo">Campañas activas para el equipo</h2>
+      <p class="modal-campanas-intro">Hay promociones vigentes con clientes pendientes. Descargá placas, mandá WhatsApp y marcá Enviado.</p>
+      <div id="modalCampanasActivasLista" class="modal-campanas-lista"></div>
+      <div class="modal-campanas-acciones">
+        <button type="button" class="btn btn-primary" onclick="irAMarketingOportunidades('campana'); cerrarModalCampanasActivas();">Ir a Campañas</button>
+        <button type="button" class="btn btn-secondary" onclick="cerrarModalCampanasActivas()">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL OPORTUNIDADES MARKETING DEL DÍA (primer ingreso) -->
   <div class="modal-overlay" id="modalMarketingDelDia">
     <div class="modal modal-marketing-dia">
@@ -1383,6 +1398,6 @@
 
   <script src="js/crm-api.js?v=equipo3"></script>
   <script src="js/crm-responsive.js"></script>
-  <script src="js/crm-admin.js?v=marketing-hub-campanas1"></script>
+  <script src="js/crm-admin.js?v=marketing-hub-campanas2"></script>
 </body>
 </html>

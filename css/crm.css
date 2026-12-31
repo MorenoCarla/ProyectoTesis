@@ -541,6 +541,83 @@ body {
   gap: 10px;
 }
 
+.modal-campanas-activas {
+  max-width: 520px;
+  border-top: 5px solid #7b1fa2;
+  background: linear-gradient(180deg, #fdfaff 0%, #fff 40%);
+}
+
+.modal-campanas-kicker {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7b1fa2;
+}
+
+.modal-campanas-titulo {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+  color: #4a148c;
+}
+
+.modal-campanas-intro {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: #5e35b1;
+  line-height: 1.45;
+}
+
+.modal-campanas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 45vh;
+  overflow-y: auto;
+  margin-bottom: 16px;
+}
+
+.modal-campana-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f3e5f5;
+  border: 1px solid #e1bee7;
+}
+
+.modal-campana-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #7b1fa2;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modal-campana-card h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  color: #4a148c;
+}
+
+.modal-campana-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #6a1b9a;
+}
+
+.modal-campanas-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .calendario-header {
   display: flex;
   justify-content: space-between;
